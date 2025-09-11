@@ -1,0 +1,62 @@
+# ==============================
+# Docker
+# ==============================
+docker-compose.override.yml
+docker-compose.override.yaml
+
+# Volúmenes y persistencia local
+data/
+n8n_data/
+postgres/
+.traefik/
+.local/
+.n8n/
+
+# Imágenes, logs y contenedores
+*.pid
+*.seed
+*.log
+
+# ==============================
+# Configuración sensible
+# ==============================
+.env
+.env.local
+.env.*.local
+
+# Backups
+*.bak
+*.backup
+*.tar
+*.gz
+
+# ==============================
+# Node.js (custom nodes/plugins)
+# ==============================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+package-lock.json
+.pnpm-debug.log*
+
+# ==============================
+# SO / IDE
+# ==============================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+.vscode/
+.history/
+.idea/
+
+# ==============================
+# N8N Workflows
+# ==============================
+# Ignorar todos los JSON por defecto
+*.json
+
+# Incluir solo los workflows exportados en la carpeta dedicada
+!workflows/*.json
