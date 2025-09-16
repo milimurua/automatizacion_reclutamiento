@@ -1,0 +1,560 @@
+{
+  "name": "automatizar-cvs",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            },
+            {
+              "mode": "everyHour",
+              "minute": 15
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "YOUR_DOC_ID_HERE",
+          "mode": "id"
+        },
+        "event": "fileCreated",
+        "options": {
+          "fileType": "all"
+        }
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        0
+      ],
+      "id": "649f9017-5f2c-4e16-b770-7e7f51acb656",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cetRppdpOApBOnd8",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{$json[\"id\"]}}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        160,
+        0
+      ],
+      "id": "127aec7a-5508-4d28-ba26-64fcae93d466",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "cetRppdpOApBOnd8",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        384,
+        0
+      ],
+      "id": "46a5481a-05ee-4255-be3f-90bb5a47f0e0",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.text }}",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "nombre",
+              "description": "Nombre completo del candidato"
+            },
+            {
+              "name": "edad",
+              "type": "number",
+              "description": "Edad del candidato si aparece"
+            },
+            {
+              "name": "ciudad",
+              "description": "Ciudad de residencia si aparece"
+            },
+            {
+              "name": "telefono",
+              "description": "Teléfono si aparece"
+            },
+            {
+              "name": "email",
+              "description": "Email si aparece"
+            },
+            {
+              "name": "experiencia",
+              "description": "Lista de puestos con título, empresa, años"
+            },
+            {
+              "name": "educacion",
+              "description": "Estudios con título, institución, año"
+            },
+            {
+              "name": "habilidades_tecnicas",
+              "description": "Lista de habilidades blandas"
+            },
+            {
+              "name": "certificaciones",
+              "description": "Certificaciones o cursos"
+            },
+            {
+              "name": "idiomas",
+              "description": "Idiomas que maneja"
+            },
+            {
+              "name": "logros",
+              "description": "Logros profesionales"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "f423b07e-9ca2-4207-a363-493a28c216aa",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        608,
+        176
+      ],
+      "id": "02ecea6c-3eee-4537-bb9c-b8895f44ede0",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MLKDyxm7PuJLQ6Vh",
+          "name": "Google Gemini(PaLM) Api cvs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let obj = $input.first().json.output;\n\n// Si el extractor devuelve un string lo parsea\nif (typeof obj === \"string\"){\n  try{\n    obj = JSON.parse(obj);\n  }catch(error){\n    throw new Error(\"Output no es JSON válido: \" + obj);\n  }\n}\n\n// Eliminar los datos sensibles\ndelete obj.edad;\ndelete obj.nombre;\ndelete obj.ciudad;\ndelete obj.telefono;\n\nreturn [{ json: obj }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        -64
+      ],
+      "id": "4e9df65b-09b8-41db-81bf-b46a6db83182",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Eres un experto en selección de personal.  \nDebes evaluar si un CV cumple con los requisitos de un puesto específico.\n\n### Requisitos del puesto:\n{{ $json.body }}   <-- usa aquí el campo correcto que devuelve Google Docs (normalmente es \"body\")\n\n### CV del candidato (JSON):\n{\n  \"experiencia\": {{ $json.experiencia }},\n  \"educacion\": {{ $json.educacion }},\n  \"habilidades_tecnicas\": {{ $json.habilidades_tecnicas }},\n  \"certificaciones\": {{ $json.certificaciones }},\n  \"idiomas\": {{ $json.idiomas }},\n  \"logros\": {{ $json.logros }}\n}\n\nTu tarea:\n1. Indica si el candidato cumple con los requisitos.  \n2. Explica de manera breve y objetiva los motivos.\n\nFormato de salida: JSON válido con esta estructura:\n\n{\n  \"cumple\": true/false,\n  \"justificacion\": \"...\"\n}\n\nIMPORTANTE: Devuelve únicamente un JSON válido. No incluyas nada más fuera del JSON.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1472,
+        0
+      ],
+      "id": "224d76c3-1f0c-4b0b-8603-1c3fc2740330",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "documentURL": "1GyZlOaEsrnLgJmhQKLnSkC7Qu5AU44eEMIY2sWExRRY"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        96
+      ],
+      "id": "0137c55b-e6a6-40d5-938d-c06178b38ee4",
+      "name": "Get a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "mDQEheoIW63TPlOK",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1232,
+        0
+      ],
+      "id": "273bb49c-daea-4710-82d1-69fba4810bd8",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-1.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1472,
+        176
+      ],
+      "id": "c66fc29e-37fc-4937-8b6b-2d556aebe5e2",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "MLKDyxm7PuJLQ6Vh",
+          "name": "Google Gemini(PaLM) Api cvs"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b68ff667-22c8-4b91-8091-4956a2040dc3",
+              "leftValue": "={{ $json.cumple }}",
+              "rightValue": "true ",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2032,
+        0
+      ],
+      "id": "71364839-7a9b-4024-b407-edaf70d27705",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $input.first().json.output;\n\n// Quitar ```json y ```\nraw = raw.replace(/```json|```/g, \"\").trim();\n\nlet data;\ntry {\n  data = JSON.parse(raw);\n} catch (e) {\n  throw new Error(\"No se pudo parsear el JSON: \" + raw);\n}\n\nreturn [{\n  json: {\n    cumple: data.cumple,\n    justificacion: data.justificacion\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1824,
+        0
+      ],
+      "id": "5daf16c6-2032-48c9-b2b2-00b4955df554",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOC_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "CVs_Aceptados",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_DOC_ID_HERE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Puesto",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_DOC_ID_HERE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Justificación": "={{ $('Code in JavaScript1').item.json.justificacion }}",
+            "Nombre Completo": "={{ $('Information Extractor').item.json.output.nombre }}",
+            "Email": "={{ $('Information Extractor').item.json.output.email }}",
+            "Experiencia": "={{ $('Information Extractor').item.json.output.experiencia }}",
+            "Educación": "={{ $('Information Extractor').item.json.output.educacion }}",
+            "Habilidades Tecnicas": "={{ $('Information Extractor').item.json.output.habilidades_tecnicas }}",
+            "Certificacion ": "={{ $('Information Extractor').item.json.output.certificaciones }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Nombre Completo",
+              "displayName": "Nombre Completo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Experiencia",
+              "displayName": "Experiencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Habilidades Tecnicas",
+              "displayName": "Habilidades Tecnicas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Educación",
+              "displayName": "Educación",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Certificacion ",
+              "displayName": "Certificacion ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Justificación",
+              "displayName": "Justificación",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2240,
+        -96
+      ],
+      "id": "63c5bc75-afaa-4bc0-942c-94d109fe57f3",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "thfeSnhjMQpiKFVC",
+          "name": "Google Sheets cvs"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a document": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f5fd3773-014e-4670-939e-30e95683619d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1cc1fca7d96b69a59e7d71f6707a54a3283f116a1180cead8d1cde0bbc4802a2"
+  },
+  "id": "7PuZDohNGLGjehwi",
+  "tags": []
+}
