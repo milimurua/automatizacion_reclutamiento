@@ -51,12 +51,3 @@ Desktop.ini
 .vscode/
 .history/
 .idea/
-
-# ==============================
-# N8N Workflows
-# ==============================
-# Ignorar todos los JSON por defecto
-*.json
-
-# Incluir solo los workflows exportados en la carpeta dedicada
-!workflows/*.json
